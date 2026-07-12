@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Movie Recommendation System</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial; background: #1a1a2e; color: #eee; min-height: 100vh; }
+        .header { background: #16213e; padding: 20px; text-align: center; }
+        .header h1 { color: #e94560; font-size: 2em; }
+        .header p { color: #aaa; margin-top: 5px; }
+        .container { max-width: 900px; margin: 30px auto; padding: 20px; }
+        .card { background: #16213e; padding: 25px; border-radius: 10px; margin-bottom: 20px; }
+        .card h2 { color: #e94560; margin-bottom: 15px; }
+        .search-box { display: flex; gap: 10px; }
+        .search-wrapper { position: relative; flex: 1; }
+        .search-wrapper input { 
+            width: 100%; padding: 12px; border: none; 
+            border-radius: 6px; background: #0f3460; 
+            color: white; font-size: 15px; 
+        }
+        .search-wrapper input::placeholder { color: #aaa; }
+        #suggestions {
+            list-style: none;
+            background: #0f3460;
+            border-radius: 6px;
+            margin-top: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            position: absolute;
+            width: 100%;
+            z-index: 100;
+            display: none;
+        }
+        #suggestions li {
+            padding: 10px 15px;
+            cursor: pointer;
+            color: white;
+            border-bottom: 1px solid #1a1a2e;
+        }
+        #suggestions li:hover { background: #e94560; }
+        .search-box button { 
+            padding: 12px 25px; background: #e94560; 
+            color: white; border: none; border-radius: 6px; 
+            cursor: pointer; font-size: 15px; font-weight: bold; 
+            white-space: nowrap;
+        }
+        .search-box button:hover { background: #c73652; }
+        .results { margin-top: 20px; }
+        .result-item { 
+            background: #0f3460; padding: 15px; 
+            border-radius: 8px; margin-bottom: 10px; 
+            display: flex; justify-content: space-between; 
+            align-items: center; 
+        }
+        .result-title { font-size: 16px; font-weight: bold; }
+        .result-meta { color: #aaa; font-size: 13px; margin-top: 4px; }
+        .badge { 
+            background: #e94560; color: white; 
+            padding: 4px 10px; border-radius: 12px; 
+            font-size: 13px; white-space: nowrap;
+        }
+        .no-results { color: #aaa; text-align: center; padding: 20px; }
+        .info-box { 
+            background: #0f3460; padding: 15px; 
+            border-radius: 8px; margin-bottom: 15px; 
+            color: #aaa; font-size: 14px; 
+        }
+        .fuzzy-notice { 
+            background: #0f3460; padding: 10px 15px; 
+            border-radius: 6px; margin-top: 10px; 
+            color: #e94560; font-size: 14px; 
+        }
+        .collab-input { 
+            width: 100%; padding: 12px; border: none; 
+            border-radius: 6px; background: #0f3460; 
+            color: white; font-size: 15px; 
+        }
+        .collab-input::placeholder { color: #aaa; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎬 Movie Recommendation System</h1>
+        <p>Content Based + Collaborative Filtering</p>
+    </div>
+
+    <div class="container">
+        <!-- Content Based Section -->
+        <div class="card">
+            <h2>🎯 Find Similar Movies</h2>
+            <p style="color:#aaa; margin-bottom:15px;">
+                Start typing a movie name — suggestions appear after 2 characters!
+            </p>
+            <form action="/recommend/content" method="post">
+                <div class="search-box">
+                    <div class="search-wrapper">
+                        <input type="text"
+                               id="movie-input"
+                               name="movie_title"
+                               placeholder="e.g. Avatar, Inception, The Dark Knight..."
+                               value="{{ original_search or '' }}"
+                               autocomplete="off">
+                        <ul id="suggestions"></ul>
+                    </div>
+                    <button type="submit">🔍 Find Similar</button>
+                </div>
+            </form>
+
+            {% if not_found %}
+            <div class="no-results">
+                Movie "{{ original_search }}" not found even with spell correction.
+                Please try another title.
+            </div>
+            {% endif %}
+
+            {% if searched_movie and searched_movie != original_search %}
+            <div class="fuzzy-notice">
+                🔍 Showing results for: <strong>"{{ searched_movie }}"</strong>
+                (corrected from "{{ original_search }}")
+            </div>
+            {% endif %}
+
+            {% if content_results %}
+            <div class="results">
+                <h3 style="color:#aaa; margin:15px 0">
+                    Movies similar to "{{ searched_movie }}":
+                </h3>
+                {% for movie in content_results %}
+                <div class="result-item">
+                    <div>
+                        <div class="result-title">{{ loop.index }}. {{ movie.title }}</div>
+                        <div class="result-meta">Similarity: {{ movie.similarity }}</div>
+                    </div>
+                    <div class="badge">⭐ {{ movie.rating }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Collaborative Section -->
+        <div class="card">
+            <h2>👤 Personalized Recommendations</h2>
+            <div class="info-box">
+                🎬 Demo system using MovieLens dataset with 610 users.
+                Enter any User ID between 1-610 to see personalized recommendations
+                based on that user's rating history.
+            </div>
+            <form action="/recommend/collab" method="post">
+                <div class="search-box">
+                    <input class="collab-input"
+                           type="number"
+                           name="user_id"
+                           placeholder="Enter User ID (1-610)..."
+                           min="1" max="610"
+                           value="{{ searched_user or '' }}">
+                    <button type="submit">🎯 Get Recommendations</button>
+                </div>
+            </form>
+
+            {% if collab_results %}
+            <div class="results">
+                <h3 style="color:#aaa; margin:15px 0">
+                    Top recommendations for User {{ searched_user }}:
+                </h3>
+                {% for movie in collab_results %}
+                <div class="result-item">
+                    <div>
+                        <div class="result-title">{{ loop.index }}. {{ movie.title }}</div>
+                        <div class="result-meta">
+                            Predicted Rating: {{ movie.predicted_rating }}/5.0
+                        </div>
+                    </div>
+                    <div class="badge">🎯 {{ movie.predicted_rating }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% elif searched_user %}
+            <div class="no-results">
+                No recommendations found for User {{ searched_user }}.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        const movies = JSON.parse('{{ all_movies | tojson | safe }}');
+        const input = document.getElementById('movie-input');
+        const suggestions = document.getElementById('suggestions');
+
+        input.addEventListener('input', function() {
+            const query = this.value.toLowerCase();
+            suggestions.innerHTML = '';
+
+            if (query.length < 2) {
+                suggestions.style.display = 'none';
+                return;
+            }
+
+            const filtered = movies
+                .filter(m => m.toLowerCase().includes(query))
+                .slice(0, 8);
+
+            if (filtered.length === 0) {
+                suggestions.style.display = 'none';
+                return;
+            }
+
+            suggestions.style.display = 'block';
+            filtered.forEach(movie => {
+                const li = document.createElement('li');
+                li.textContent = movie;
+                li.addEventListener('click', function() {
+                    input.value = movie;
+                    suggestions.innerHTML = '';
+                    suggestions.style.display = 'none';
+                });
+                suggestions.appendChild(li);
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target !== input) {
+                suggestions.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
