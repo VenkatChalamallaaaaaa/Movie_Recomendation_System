@@ -7,6 +7,34 @@ import numpy as np
 from difflib import get_close_matches
 
 app = FastAPI()
+
+from fastapi import FastAPI, Request
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
+import pickle
+import pandas as pd
+import numpy as np
+from difflib import get_close_matches
+import os
+
+app = FastAPI()
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+templates = Jinja2Templates(
+    directory=os.path.join(BASE_DIR, "app", "templates")
+)
+
+# Load Content Based models
+similarity = pickle.load(open(os.path.join(BASE_DIR, 'model', 'similarity.pkl'), 'rb'))
+movies_df = pickle.load(open(os.path.join(BASE_DIR, 'model', 'movies.pkl'), 'rb'))
+
+# Load Collaborative models
+svd = pickle.load(open(os.path.join(BASE_DIR, 'model', 'svd_model.pkl'), 'rb'))
+movies_ml = pickle.load(open(os.path.join(BASE_DIR, 'model', 'movies_ml.pkl'), 'rb'))
+ratings = pickle.load(open(os.path.join(BASE_DIR, 'model', 'ratings.pkl'), 'rb'))
+
+all_movies = movies_df['title'].tolist()
 templates = Jinja2Templates(directory="app/templates")
 
 similarity = pickle.load(open('model/similarity.pkl', 'rb'))
